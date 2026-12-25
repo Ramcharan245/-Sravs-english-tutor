@@ -216,7 +216,7 @@ def stream_tutor(session_id: str, message: str, level: str, native_language: str
     if emitted == 0 and not buf.strip() and last_err is not None:
         history.pop()  # forget the failed user turn
         if "tool" in str(last_err).lower():
-            detail = "Arya stumbled for a second. Please say that again."
+            detail = "Sravs stumbled for a second. Please say that again."
         else:
             detail = f"AI service error: {last_err}"
         yield ev({"t": "error", "detail": detail})
