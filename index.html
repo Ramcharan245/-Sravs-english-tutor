@@ -90,6 +90,7 @@
 
 <footer>
   <div class="status" id="status"></div>
+  <div class="status" style="font-size:11px">Your voice is sent to a speech service to turn it into text. Recordings are not saved.</div>
   <div class="row">
     <button id="mic" title="Speak">🎤</button>
     <input id="text" type="text" placeholder="Or type here…" autocomplete="off">
@@ -114,8 +115,11 @@
     const s = window.prompt("Enter your APP_SECRET (the one in start.bat):", secret || "");
     if (s !== null) { secret = s.trim(); store.set("tutor_secret", secret); }
   }
-  if (!secret) askSecret();
   $("secretBtn").onclick = askSecret;
+  $("secretBtn").style.display = "none";
+  fetch("/config").then((r) => r.json()).then((c) => {
+    if (c.needs_secret) { $("secretBtn").style.display = ""; if (!secret) askSecret(); }
+  }).catch(() => {});
 
   let sessionId = store.get("tutor_session", "");
   if (!sessionId) { sessionId = "s" + Math.random().toString(36).slice(2, 10); store.set("tutor_session", sessionId); }
