@@ -9,13 +9,13 @@ from collections import defaultdict
 
 import openai
 from openai import OpenAI
-from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadFile
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 # ---------- Config (set these as environment variables) ----------
 XAI_API_KEY = os.environ["XAI_API_KEY"]
-APP_SECRET = os.environ.get("APP_SECRET", "change-me")  # simple shared key for your app
+APP_SECRET = os.environ.get("APP_SECRET", "")  # leave empty/unset = no access code needed
 MODEL = os.environ["TUTOR_MODEL"]  # copy a model name from console.x.ai (pick a cheap, fast one)
 MAX_TURNS_KEPT = 12             # conversation memory per session (controls cost)
 DAILY_MESSAGE_LIMIT = 150       # per user per day (cost safety)
@@ -86,8 +86,48 @@ class ChatResponse(BaseModel):
 
 # ---------- Helpers ----------
 def check_auth(x_app_secret: str = Header(default="")):
-    if x_app_secret != APP_SECRET:
+    if APP_SECRET and x_app_secret != APP_SECRET:
         raise HTTPException(status_code=401, detail="Unauthorized")
+
+
+# ---------- Public-use protection (in-memory) ----------
+RATE_PER_MIN = 20          # requests per IP per minute (a spoken turn = 2 requests)
+RATE_PER_DAY_IP = 300      # requests per IP per day
+GLOBAL_PER_DAY = 3000      # total requests per day across everyone
+_recent: dict[str, list] = defaultdict(list)
+_ip_day: dict[str, dict] = defaultdict(lambda: {"day": "", "count": 0})
+_global_day = {"day": "", "count": 0}
+
+
+def client_ip(request: Request) -> str:
+    fwd = request.headers.get("x-forwarded-for")
+    if fwd:
+        return fwd.split(",")[0].strip()
+    return request.client.host if request.client else "unknown"
+
+
+def rate_limit(request: Request):
+    ip, now, today = client_ip(request), time.time(), time.strftime("%Y-%m-%d")
+
+    recent = [t for t in _recent[ip] if now - t < 60]
+    if len(recent) >= RATE_PER_MIN:
+        raise HTTPException(status_code=429, detail="Too many requests. Please wait a minute.")
+    recent.append(now)
+    _recent[ip] = recent
+
+    d = _ip_day[ip]
+    if d["day"] != today:
+        d["day"], d["count"] = today, 0
+    if d["count"] >= RATE_PER_DAY_IP:
+        raise HTTPException(status_code=429, detail="Daily practice limit reached. Come back tomorrow!")
+
+    if _global_day["day"] != today:
+        _global_day["day"], _global_day["count"] = today, 0
+    if _global_day["count"] >= GLOBAL_PER_DAY:
+        raise HTTPException(status_code=429, detail="The demo is busy today. Please try again tomorrow.")
+
+    d["count"] += 1
+    _global_day["count"] += 1
 
 
 def check_daily_limit(user_key: str):
@@ -115,12 +155,17 @@ def home():
     return FileResponse(os.path.join(os.path.dirname(__file__), "index.html"))
 
 
+@app.get("/config")
+def config():
+    return {"needs_secret": bool(APP_SECRET)}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
 
 
-@app.post("/transcribe", dependencies=[Depends(check_auth)])
+@app.post("/transcribe", dependencies=[Depends(check_auth), Depends(rate_limit)])
 def transcribe(audio: UploadFile = File(...), hint: str = Form("")):
     data = audio.file.read()
     if len(data) > MAX_AUDIO_BYTES:
@@ -144,7 +189,7 @@ def transcribe(audio: UploadFile = File(...), hint: str = Form("")):
     return {"text": (resp.text or "").strip()}
 
 
-@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(check_auth)])
+@app.post("/chat", response_model=ChatResponse, dependencies=[Depends(check_auth), Depends(rate_limit)])
 def chat(req: ChatRequest):
     message = req.message.strip()[:MAX_USER_CHARS]
     if not message:
