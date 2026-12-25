@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Arya – Spoken English Tutor</title>
+<style>
+  :root {
+    --bg:#f6f7fb; --card:#ffffff; --text:#1c2230; --muted:#6b7280; --line:#e5e7eb;
+    --brand:#4f46e5; --brand-2:#eef2ff; --ok:#059669; --warn:#b45309; --warn-bg:#fffbeb; --bad:#dc2626;
+    --user:#4f46e5; --user-text:#ffffff; --bot:#ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg:#0f1220; --card:#181c2e; --text:#e8eaf3; --muted:#9aa3b8; --line:#2a2f45;
+      --brand:#818cf8; --brand-2:#23274a; --ok:#34d399; --warn:#fbbf24; --warn-bg:#2b2412; --bad:#f87171;
+      --user:#4f46e5; --user-text:#ffffff; --bot:#1f2438;
+    }
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; margin:0; }
+  body { font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text);
+         display:flex; flex-direction:column; max-width:720px; margin:0 auto; }
+  header { padding:14px 16px 8px; display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  header h1 { font-size:18px; margin:0; }
+  .stats { display:flex; gap:8px; font-size:13px; }
+  .pill { background:var(--card); border:1px solid var(--line); border-radius:999px; padding:4px 10px; white-space:nowrap; }
+  .settings { display:flex; gap:8px; padding:0 16px 10px; flex-wrap:wrap; align-items:center; }
+  select, button, input { font:inherit; color:var(--text); }
+  select { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:6px 8px; }
+  .linkbtn { background:none; border:none; color:var(--muted); font-size:13px; text-decoration:underline; cursor:pointer; padding:4px; }
+  #chat { flex:1; overflow-y:auto; padding:8px 16px; display:flex; flex-direction:column; gap:10px; }
+  .msg { max-width:88%; padding:10px 12px; border-radius:14px; line-height:1.45; font-size:15px; word-wrap:break-word; }
+  .msg.user { align-self:flex-end; background:var(--user); color:var(--user-text); border-bottom-right-radius:4px; }
+  .msg.bot { align-self:flex-start; background:var(--bot); border:1px solid var(--line); border-bottom-left-radius:4px; }
+  .msg.hint { align-self:center; background:var(--brand-2); color:var(--muted); font-size:13px; text-align:center; }
+  .msg.err { align-self:center; background:var(--warn-bg); color:var(--bad); font-size:13px; }
+  .fix { margin-top:8px; padding:8px 10px; background:var(--warn-bg); border-radius:10px; font-size:14px; }
+  .fix .o { text-decoration:line-through; color:var(--muted); }
+  .fix .b { color:var(--ok); font-weight:600; }
+  .fix .w { color:var(--muted); font-size:13px; }
+  .tip { margin-top:8px; font-size:13px; color:var(--muted); }
+  .score { font-size:12px; color:var(--muted); margin-top:6px; }
+  .typing { color:var(--muted); font-size:13px; align-self:flex-start; padding-left:4px; }
+  footer { padding:10px 16px 16px; border-top:1px solid var(--line); background:var(--bg); }
+  .row { display:flex; gap:8px; align-items:center; }
+  #text { flex:1; padding:11px 12px; border-radius:12px; border:1px solid var(--line); background:var(--card); }
+  #send { background:var(--brand); color:#fff; border:none; border-radius:12px; padding:11px 14px; cursor:pointer; }
+  #mic { width:56px; height:56px; border-radius:50%; border:none; background:var(--brand); color:#fff; font-size:24px; cursor:pointer; flex:none; }
+  #mic.live { background:var(--bad); animation:pulse 1.2s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(220,38,38,.5);} 70%{box-shadow:0 0 0 14px rgba(220,38,38,0);} 100%{box-shadow:0 0 0 0 rgba(220,38,38,0);} }
+  .status { font-size:12px; color:var(--muted); text-align:center; margin-bottom:8px; min-height:16px; }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🗣️ Arya – English Tutor</h1>
+  <div class="stats">
+    <span class="pill" id="streak">🔥 0 day streak</span>
+    <span class="pill" id="today">Today: 0</span>
+  </div>
+</header>
+
+<div class="settings">
+  <label>Tips in
+    <select id="lang">
+      <option>Telugu</option><option>Hindi</option><option>Tamil</option><option>Kannada</option>
+      <option>Malayalam</option><option>Marathi</option><option>Bengali</option><option>Gujarati</option>
+      <option>Punjabi</option><option>Odia</option><option>Urdu</option><option>English only</option>
+    </select>
+  </label>
+  <label>Level
+    <select id="level">
+      <option value="beginner">Beginner</option>
+      <option value="intermediate">Intermediate</option>
+      <option value="advanced">Advanced</option>
+    </select>
+  </label>
+  <label><input type="checkbox" id="autospeak" checked> Speak replies</label>
+  <label><input type="checkbox" id="autosend" checked> Auto-send</label>
+  <label>My names/words <input id="hint" type="text" placeholder="e.g. Ramcharam, MySivi" style="width:170px;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px"></label>
+  <button class="linkbtn" id="reset">New conversation</button>
+  <button class="linkbtn" id="secretBtn">Change secret</button>
+</div>
+
+<div id="chat">
+  <div class="msg hint">Tap the mic, speak, and tap it again to finish. Or type below. Try: “Tell me about your day.”</div>
+</div>
+
+<footer>
+  <div class="status" id="status"></div>
+  <div class="row">
+    <button id="mic" title="Speak">🎤</button>
+    <input id="text" type="text" placeholder="Or type here…" autocomplete="off">
+    <button id="send">Send</button>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const chat = $("chat"), statusEl = $("status"), micBtn = $("mic"), textEl = $("text"), sendBtn = $("send");
+
+  // ---------- safe storage ----------
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : v; } catch (e) { return d; } },
+    set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+  };
+
+  // ---------- secret + session ----------
+  let secret = store.get("tutor_secret", "");
+  function askSecret() {
+    const s = window.prompt("Enter your APP_SECRET (the one in start.bat):", secret || "");
+    if (s !== null) { secret = s.trim(); store.set("tutor_secret", secret); }
+  }
+  if (!secret) askSecret();
+  $("secretBtn").onclick = askSecret;
+
+  let sessionId = store.get("tutor_session", "");
+  if (!sessionId) { sessionId = "s" + Math.random().toString(36).slice(2, 10); store.set("tutor_session", sessionId); }
+
+  // ---------- remembered settings ----------
+  $("lang").value = store.get("tutor_lang", "Telugu");
+  $("level").value = store.get("tutor_level", "beginner");
+  $("autospeak").checked = store.get("tutor_speak", "1") === "1";
+  $("autosend").checked = store.get("tutor_autosend", "1") === "1";
+  $("hint").value = store.get("tutor_hint", "");
+  $("autosend").onchange = () => store.set("tutor_autosend", $("autosend").checked ? "1" : "0");
+  $("hint").onchange = () => store.set("tutor_hint", $("hint").value.trim());
+  $("lang").onchange = () => store.set("tutor_lang", $("lang").value);
+  $("level").onchange = () => store.set("tutor_level", $("level").value);
+  $("autospeak").onchange = () => { store.set("tutor_speak", $("autospeak").checked ? "1" : "0"); if (!$("autospeak").checked) speechSynthesis.cancel(); };
+
+  // ---------- streak ----------
+  function dayKey(d) { return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }
+  function renderStats() {
+    $("streak").textContent = "🔥 " + store.get("tutor_streak", "0") + " day streak";
+    const today = dayKey(new Date());
+    const n = store.get("tutor_count_day", "") === today ? store.get("tutor_count", "0") : "0";
+    $("today").textContent = "Today: " + n;
+  }
+  function recordPractice() {
+    const now = new Date(), today = dayKey(now);
+    const y = new Date(now); y.setDate(y.getDate() - 1);
+    if (store.get("tutor_count_day", "") !== today) {
+      const last = store.get("tutor_last", "");
+      const streak = parseInt(store.get("tutor_streak", "0"), 10) || 0;
+      store.set("tutor_streak", String(last === dayKey(y) ? streak + 1 : 1));
+      store.set("tutor_count_day", today); store.set("tutor_count", "0"); store.set("tutor_last", today);
+    }
+    store.set("tutor_count", String((parseInt(store.get("tutor_count", "0"), 10) || 0) + 1));
+    renderStats();
+  }
+  renderStats();
+
+  // ---------- UI helpers ----------
+  function addMsg(cls, text) {
+    const d = document.createElement("div"); d.className = "msg " + cls; d.textContent = text;
+    chat.appendChild(d); chat.scrollTop = chat.scrollHeight; return d;
+  }
+  function setStatus(t) { statusEl.textContent = t || ""; }
+
+  function addBot(data) {
+    const d = document.createElement("div"); d.className = "msg bot";
+    const p = document.createElement("div"); p.textContent = data.reply; d.appendChild(p);
+    (data.corrections || []).forEach((c) => {
+      const f = document.createElement("div"); f.className = "fix";
+      const o = document.createElement("span"); o.className = "o"; o.textContent = c.original;
+      const b = document.createElement("span"); b.className = "b"; b.textContent = c.better;
+      const w = document.createElement("div"); w.className = "w"; w.textContent = c.why;
+      f.appendChild(o); f.appendChild(document.createTextNode("  →  ")); f.appendChild(b); f.appendChild(w);
+      d.appendChild(f);
+    });
+    if (data.tip) { const t = document.createElement("div"); t.className = "tip"; t.textContent = "💡 " + data.tip; d.appendChild(t); }
+    if (data.score) { const s = document.createElement("div"); s.className = "score"; s.textContent = "Score: " + data.score + "/10"; d.appendChild(s); }
+    chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+  }
+
+  // ---------- speech out ----------
+  let voices = [];
+  function loadVoices() { voices = speechSynthesis.getVoices(); }
+  if ("speechSynthesis" in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+  function speak(text) {
+    if (!("speechSynthesis" in window) || !$("autospeak").checked || !text) return;
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = "en-IN"; u.rate = 0.92;
+    const v = voices.find((x) => x.lang === "en-IN") || voices.find((x) => x.lang && x.lang.startsWith("en"));
+    if (v) u.voice = v;
+    speechSynthesis.speak(u);
+  }
+
+  // ---------- speech in (records audio, Whisper transcribes on the server) ----------
+  let recorder = null, chunks = [], stream = null, recording = false, stopTimer = null, lastStt = null;
+  const canRecord = !!(navigator.mediaDevices && window.MediaRecorder);
+  if (!canRecord) { micBtn.disabled = true; setStatus("Recording isn't supported in this browser. Use Chrome or Edge, or type."); }
+
+  function extFor(type) { return type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm"; }
+
+  async function startRecording() {
+    speechSynthesis.cancel();
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+    catch (e) { setStatus("Microphone blocked. Allow mic access in the browser address bar."); return; }
+    chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+    recorder.onstop = onRecorded;
+    recorder.start();
+    recording = true; micBtn.classList.add("live");
+    setStatus("Recording… tap the mic again when you finish");
+    stopTimer = setTimeout(() => { if (recording) stopRecording(); }, 30000);
+  }
+  function stopRecording() {
+    if (!recorder || !recording) return;
+    recording = false; clearTimeout(stopTimer); micBtn.classList.remove("live");
+    recorder.stop();
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+  }
+  async function onRecorded() {
+    const type = recorder.mimeType || "audio/webm";
+    const blob = new Blob(chunks, { type: type });
+    if (blob.size < 1500) { setStatus("I didn't hear anything. Try again."); return; }
+    setStatus("Converting your speech to text…");
+    micBtn.disabled = true; sendBtn.disabled = true;
+    try {
+      const t0 = performance.now();
+      const fd = new FormData();
+      fd.append("audio", blob, "speech." + extFor(type));
+      fd.append("hint", $("hint").value.trim());
+      const res = await fetch("/transcribe", { method: "POST", headers: { "X-App-Secret": secret }, body: fd });
+      if (res.status === 401) { setStatus("Wrong secret. Tap “Change secret”."); }
+      else if (!res.ok) {
+        let d = ""; try { d = (await res.json()).detail || ""; } catch (e) {}
+        setStatus("Transcription error " + res.status + ": " + d);
+      } else {
+        const text = ((await res.json()).text || "").trim();
+        lastStt = ((performance.now() - t0) / 1000).toFixed(1);
+        if (!text) { setStatus("I couldn't catch that. Try again."); }
+        else if ($("autosend").checked) { setStatus(""); micBtn.disabled = false; sendBtn.disabled = false; send(text); return; }
+        else { textEl.value = text; setStatus("Check the text, edit if needed, then press Send."); }
+      }
+    } catch (e) { setStatus("Can't reach the server. Is start.bat still running?"); }
+    micBtn.disabled = false; sendBtn.disabled = false;
+  }
+  micBtn.onclick = () => { if (!canRecord) return; recording ? stopRecording() : startRecording(); };
+
+  // ---------- send ----------
+  let busy = false;
+  async function send(message) {
+    message = (message || "").trim();
+    if (!message || busy) return;
+    busy = true; sendBtn.disabled = true; micBtn.disabled = true;
+    textEl.value = ""; addMsg("user", message); setStatus("");
+    const typing = addMsg("typing", "Arya is thinking…");
+    const tChat = performance.now();
+    try {
+      const res = await fetch("/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-App-Secret": secret },
+        body: JSON.stringify({
+          session_id: sessionId, message: message,
+          level: $("level").value,
+          native_language: $("lang").value === "English only" ? "English" : $("lang").value,
+          goal: "free conversation practice"
+        })
+      });
+      typing.remove();
+      if (res.status === 401) { addMsg("err", "Wrong secret. Tap “Change secret” and enter the APP_SECRET from start.bat."); }
+      else if (!res.ok) {
+        let detail = ""; try { detail = (await res.json()).detail || ""; } catch (e) {}
+        addMsg("err", "Error " + res.status + ": " + detail);
+      } else {
+        const data = await res.json();
+        addBot(data); recordPractice(); speak(data.reply);
+        const chatSec = ((performance.now() - tChat) / 1000).toFixed(1);
+        setStatus((lastStt ? "Speech to text: " + lastStt + "s  ·  " : "") + "Tutor reply: " + chatSec + "s");
+        lastStt = null;
+      }
+    } catch (e) {
+      typing.remove(); addMsg("err", "Can't reach the server. Is start.bat still running?");
+    }
+    busy = false; sendBtn.disabled = false; if (canRecord) micBtn.disabled = false;
+  }
+  sendBtn.onclick = () => send(textEl.value);
+  textEl.addEventListener("keydown", (e) => { if (e.key === "Enter") send(textEl.value); });
+
+  $("reset").onclick = async () => {
+    speechSynthesis.cancel();
+    try { await fetch("/reset/" + sessionId, { method: "POST", headers: { "X-App-Secret": secret } }); } catch (e) {}
+    chat.innerHTML = ""; addMsg("hint", "New conversation started. Say something in English!");
+  };
+})();
+</script>
+</body>
+</html>
